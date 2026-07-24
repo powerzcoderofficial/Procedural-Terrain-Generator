@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procedural Terrain Generator Pro</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Inter,sans-serif;
+}
+
+body{
+
+overflow:hidden;
+
+background:
+linear-gradient(135deg,#0b1220,#101826,#0d1420);
+
+color:white;
+
+}
+
+canvas{
+
+position:absolute;
+inset:0;
+
+width:100%;
+height:100%;
+
+image-rendering:pixelated;
+
+}
+
+#panel{
+
+position:absolute;
+
+top:25px;
+left:25px;
+
+width:320px;
+
+background:rgba(15,20,28,.78);
+
+backdrop-filter:blur(18px);
+
+border:1px solid rgba(255,255,255,.08);
+
+border-radius:18px;
+
+padding:20px;
+
+box-shadow:
+0 25px 60px rgba(0,0,0,.45);
+
+}
+
+h1{
+
+font-size:24px;
+
+margin-bottom:18px;
+
+}
+
+.section{
+
+margin-top:15px;
+
+}
+
+label{
+
+display:flex;
+
+justify-content:space-between;
+
+font-size:13px;
+
+margin-bottom:5px;
+
+opacity:.9;
+
+}
+
+input[type=number]{
+
+width:100%;
+
+padding:10px;
+
+background:#1c2432;
+
+border:none;
+
+border-radius:8px;
+
+color:white;
+
+}
+
+input[type=range]{
+
+width:100%;
+
+accent-color:#3ba7ff;
+
+}
+
+button{
+
+width:100%;
+
+padding:11px;
+
+margin-top:10px;
+
+border:none;
+
+border-radius:9px;
+
+font-weight:700;
+
+font-size:15px;
+
+cursor:pointer;
+
+transition:.2s;
+
+}
+
+button:hover{
+
+transform:translateY(-2px);
+
+}
+
+#generate{
+
+background:#3ba7ff;
+
+color:white;
+
+}
+
+#generate:hover{
+
+background:#5db8ff;
+
+}
+
+#random{
+
+background:#2a3448;
+
+color:white;
+
+}
+
+#download{
+
+background:#19a34a;
+
+color:white;
+
+}
+
+#stats{
+
+margin-top:18px;
+
+font-size:13px;
+
+opacity:.75;
+
+line-height:1.8;
+
+}
+
+footer{
+
+position:absolute;
+
+bottom:15px;
+
+right:20px;
+
+font-size:13px;
+
+opacity:.55;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<canvas id="terrain"></canvas>
+
+<div id="panel">
+
+<h1>Terrain Generator</h1>
+
+<div class="section">
+
+<label>
+
+Seed
+
+</label>
+
+<input
+id="seed"
+type="number"
+value="12345">
+
+</div>
+
+<div class="section">
+
+<label>
+
+Scale
+
+<span id="scaleValue">140</span>
+
+</label>
+
+<input
+id="scale"
+type="range"
+min="40"
+max="320"
+value="140">
+
+</div>
+
+<div class="section">
+
+<label>
+
+Water Level
+
+<span id="waterValue">30%</span>
+
+</label>
+
+<input
+id="water"
+type="range"
+min="10"
+max="60"
+value="30">
+
+</div>
+
+<div class="section">
+
+<label>
+
+Mountain Height
+
+<span id="mountainValue">80%</span>
+
+</label>
+
+<input
+id="mountain"
+type="range"
+min="50"
+max="95"
+value="80">
+
+</div>
+
+<div class="section">
+
+<label>
+
+Forest Density
+
+<span id="forestValue">60%</span>
+
+</label>
+
+<input
+id="forest"
+type="range"
+min="0"
+max="100"
+value="60">
+
+</div>
+
+<button id="generate">
+
+Generate Terrain
+
+</button>
+
+<button id="random">
+
+Random Seed
+
+</button>
+
+<button id="download">
+
+Download PNG
+
+</button>
+
+<div id="stats">
+
+Generation Time:
+<span id="time">0</span> ms
+
+<br>
+
+Resolution:
+<span id="res"></span>
+
+</div>
+
+</div>
+
+<footer>
+
+Procedural Terrain Generator
+
+</footer>
+
+<script>
+
+const canvas=document.getElementById("terrain");
+
+const ctx=canvas.getContext("2d");
+
+const seedInput=document.getElementById("seed");
+
+const scaleSlider=document.getElementById("scale");
+
+const waterSlider=document.getElementById("water");
+
+const mountainSlider=document.getElementById("mountain");
+
+const forestSlider=document.getElementById("forest");
+
+const scaleValue=document.getElementById("scaleValue");
+
+const waterValue=document.getElementById("waterValue");
+
+const mountainValue=document.getElementById("mountainValue");
+
+const forestValue=document.getElementById("forestValue");
+
+const timeLabel=document.getElementById("time");
+
+const resLabel=document.getElementById("res");
+
+let seed=1;
+
+function resize(){
+
+canvas.width=innerWidth;
+
+canvas.height=innerHeight;
+
+resLabel.textContent=
+canvas.width+" × "+canvas.height;
+
+generate();
+
+}
+
+window.onresize=resize;
+
+function updateLabels(){
+
+scaleValue.textContent=scaleSlider.value;
+
+waterValue.textContent=
+waterSlider.value+"%";
+
+mountainValue.textContent=
+mountainSlider.value+"%";
+
+forestValue.textContent=
+forestSlider.value+"%";
+
+}
+
+scaleSlider.oninput=updateLabels;
+waterSlider.oninput=updateLabels;
+mountainSlider.oninput=updateLabels;
+forestSlider.oninput=updateLabels;
+
+updateLabels();
+
+function hash(x,y){
+
+let n=x*374761393+y*668265263+seed*1597334677;
+
+n=(n^(n>>13))*1274126177;
+
+return ((n^(n>>16))>>>0)/4294967295;
+
+}
+
+function smooth(t){
+
+return t*t*(3-2*t);
+
+}
+
+function lerp(a,b,t){
+
+return a+(b-a)*t;
+
+}
+
+function noise(x,y){
+
+const x0=Math.floor(x);
+
+const y0=Math.floor(y);
+
+const x1=x0+1;
+
+const y1=y0+1;
+
+const sx=smooth(x-x0);
+
+const sy=smooth(y-y0);
+
+const a=hash(x0,y0);
+
+const b=hash(x1,y0);
+
+const c=hash(x0,y1);
+
+const d=hash(x1,y1);
+
+const i1=lerp(a,b,sx);
+
+const i2=lerp(c,d,sx);
+
+return lerp(i1,i2,sy);
+
+}
+
+function fbm(x,y){
+
+let total=0;
+
+let amp=.5;
+
+let freq=1;
+
+let norm=0;
+
+for(let i=0;i<6;i++){
+
+total+=noise(x*freq,y*freq)*amp;
+
+norm+=amp;
+
+amp*=.5;
+
+freq*=2;
+
+}
+
+return total/norm;
+
+}
+
+function rgb(r,g,b){
+
+return [r,g,b];
+
+}
+
+function biome(h){
+
+const water=waterSlider.value/100;
+
+const mountain=mountainSlider.value/100;
+
+const forest=forestSlider.value/100;
+
+if(h<water*.75)
+return rgb(8,50,130);
+
+if(h<water)
+return rgb(35,120,220);
+
+if(h<water+.03)
+return rgb(233,219,154);
+
+if(h<water+.20){
+
+if(h>water+.08&&Math.random()<forest*.18)
+return rgb(27,105,43);
+
+return rgb(70,180,80);
+
+}
+
+if(h<mountain-.12){
+
+if(Math.random()<forest*.45)
+return rgb(22,80,30);
+
+return rgb(52,140,60);
+
+}
+
+if(h<mountain)
+return rgb(120,118,116);
+
+return rgb(245,245,245);
+
+}
+
+function generate(){
+
+seed=Number(seedInput.value);
+
+const start=performance.now();
+
+const scale=Number(scaleSlider.value);
+
+const image=ctx.createImageData(
+canvas.width,
+canvas.height
+);
+
+let p=0;
+
+for(let y=0;y<canvas.height;y++){
+
+for(let x=0;x<canvas.width;x++){
+
+const nx=x/scale;
+
+const ny=y/scale;
+
+let h=fbm(nx,ny);
+
+const dx=(x/canvas.width-.5)*2;
+
+const dy=(y/canvas.height-.5)*2;
+
+const island=Math.sqrt(dx*dx+dy*dy);
+
+h-=island*.28;
+
+const c=biome(h);
+
+image.data[p++]=c[0];
+
+image.data[p++]=c[1];
+
+image.data[p++]=c[2];
+
+image.data[p++]=255;
+
+}
+
+}
+
+ctx.putImageData(image,0,0);
+
+timeLabel.textContent=
+Math.round(performance.now()-start);
+
+}
+function randomSeed(){
+
+seedInput.value=
+Math.floor(Math.random()*999999999);
+
+generate();
+
+}
+
+function downloadPNG(){
+
+const a=document.createElement("a");
+
+a.download=
+"terrain_"+seedInput.value+".png";
+
+a.href=canvas.toDataURL("image/png");
+
+a.click();
+
+}
+
+document
+.getElementById("generate")
+.onclick=generate;
+
+document
+.getElementById("random")
+.onclick=randomSeed;
+
+document
+.getElementById("download")
+.onclick=downloadPNG;
+
+resize();
+
+</script>
+
+</body>
+</html>
